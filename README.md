@@ -1,10 +1,88 @@
-Name : Celine Nafisa Setiawan
+[![CI](https://github.com/celinenn/myportfolio-mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/celinenn/myportfolio-mobile/actions/workflows/main.yaml)
 
-NPM : 2506590201
+## Setup
 
-Class : PBP D
+### Prerequisites
 
-Jurusan : Ilmu Komputer
+- Flutter SDK (stable channel)
+- Android emulator or Chrome (or a physical Android device with USB debugging)
+- The Django backend running locally or deployed (see [Backend](#backend))
+
+### Installation
+
+1. Clone the repository and open the project folder:
+
+   ```bash
+   git clone https://github.com/celinenn/myportfolio-mobile.git
+   cd myportfolio-mobile
+   ```
+
+2. Install dependencies:
+
+   ```bash
+   flutter pub get
+   ```
+
+3. Generate the JSON serialization code (`*.g.dart` files are not committed to Git):
+
+   ```bash
+   dart run build_runner build --delete-conflicting-outputs
+   ```
+
+   Re-run this command every time you change a model class in `lib/models/`.
+
+### Running the app
+
+The API base URL defaults to `http://10.0.2.2:8000` (the host machine as seen from an Android emulator). Override it with `--dart-define=API_BASE_URL=...` for other targets.
+
+| Target | Command |
+| --- | --- |
+| Android emulator (local Django) | `flutter run` |
+| Chrome / Flutter Web (local Django) | `flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000` |
+| Physical Android device (local Django) | `adb reverse tcp:8000 tcp:8000` then `flutter run --dart-define=API_BASE_URL=http://localhost:8000` |
+| Deployed backend | `flutter run --dart-define=API_BASE_URL=https://<your-deployed-django-domain>` |
+
+To build a release APK against the deployed backend:
+
+```bash
+flutter build apk --release --dart-define=API_BASE_URL=https://celine-nafisa-myportfolio.pws.cs.ui.ac.id
+```
+
+The CI pipeline also builds the APK and uploads it as the `app-release-apk` artifact in the **Actions** tab. It reads the backend URL from the `API_BASE_URL` repository variable.
+
+## Backend
+
+- Django repository: https://github.com/celinenn/myportfolio
+- Deployed API: https://celine-nafisa-myportfolio.pws.cs.ui.ac.id/api/v1/<section>/
+
+To test locally, start the backend first:
+
+```bash
+python manage.py runserver
+```
+
+### API endpoints used
+
+| Method | Path | Auth |
+| --- | --- | --- |
+| GET | `/api/v1/<section>/` | Public |
+| POST | `/api/v1/<section>/` | `Authorization: Token <key>` |
+| POST | `/api/v1/auth/token/` | Public (username + password) |
+| POST | `/api/v1/auth/logout/` | `Authorization: Token <key>` |
+
+### Test account
+
+To let the teaching assistants verify the add flow, log in with:
+
+- Username: `<test-username>`
+- Password: `<test-password>`
+
+
+# Name : Celine Nafisa Setiawan
+
+### NPM : 2506590201
+### Class : PBP D
+### Jurusan : Ilmu Komputer
 
 
 ## Pertanyaan Relatif
@@ -91,3 +169,27 @@ Proses saya mengerjakan Tugas ini:
 [LINK CHAT](https://claude.ai/share/000ea53c-95a2-48e1-b52b-c2793fc60072)
 
 5. Kemudian, saya selesaikan pengerjaan Tugas 8 dengan mengisi README.md ini.
+
+### Tugas 9
+
+1. Dengan menggunakan @JsonSerializable(FieldRename: FieldRename.snake) dan @JsonKey(includeToJson: false), kita dapat mencegah adanya error sdalam penamaan, something like memberi type safety dan konversi nama field otomatis antara Dart dengan camelCase dan Json dengan snake_case. Jika kita hanya menggunakan Map<String, dynamic> mentah, kesalahan ketik pada key akan baru ketahuan saat runtime, dan widget harus mengurus detail serialisasi/deserialisasi secara manual. Contohnya peran @JsonSerializable(fieldRename: FieldRename.snake): Mengotomatiskan pemetaan properti Dart seperti projectUrl atau projectImageUrl ke kunci JSON project_url dan project_image_url dan peran @JsonKey(includeToJson: false): Memastikan field yang dikelola server (seperti id atau timestamp buatan server) tidak ikut dikirim pada payload POST saat membuat entri baru. Bug yang dicegah dalam situasi ini ada jika id ikut kekirim dalam toJson() saat POST, backend DRF bisa menolak permintaan karena validasi field id yang read-only atau salah format (misalnya UUID tidak valid).
+
+2. Future diinisialisasi di initState() karena metode build() di Flutter dapat dipanggil berkali-kali (saat animasi, perubahan ukuran layar, rebuild widget induk, atau hot reload). Jika panggilan HTTP (apiClient.fetchItems()) dibuat langsung di dalam build(), setiap rebuild akan memicu request jaringan baru berulang kali—menyebabkan flickering status loading, pemborosan kuota/bandwidth, dan race condition antar respons. Menyimpannya ke field state di dalam initState() memastikan request hanya berjalan sekali saat widget pertama kali dipasang (dan dapat dipicu ulang secara terukur saat pull-to-refresh atau tombol Retry). Dan ApiClient sebaiknya melempar ApiException daripada mengembalikan null karena mengembalikan null mengaburkan makna—apakah data memang tidak ada, atau server mengembalikan 401 Unauthorized, 403 Forbidden, 404 Not Found, atau 500 Internal Server Error. Dengan ApiException (yang membawa status code dan pesan error), UI dapat menampilkan pesan spesifik serta menangani 401.
+
+3. SessionAuthentication pada Django stateful di server dan ideal untuk browser web karena dapat menghapus data sesi di server dan cookie di browser, sedangkan TokenAuthentication pada DRF Flutter stateles per permintaan dan ideal untuk aplikasi mobile karena dapat menghapus record token pengguna di endpoint logout sehingga token langsung tidak valid. myportfolio-mobile menggunakan TokenAuthentication sementara SessionAuthentication tetap aktif di Django agar halaman web/admin Django atau klien berbasis sesi tetap berfungsi, sementara permintaan API tanpa token valid dari klien mobile/API tetap mendapat respons 401 Unauthorized alih-alih jatuh ke alur sesi web.
+
+4. Peran build(very_good_workflows) adalah untuk menjalankan Continuous Integration (CI) standar proyek Flutter/Dart—menyiapkan lingkungan Flutter, mengambil dependensi, menjalankan build_runner (pada konfigurasi tutorial/proyek), memeriksa format kode (dart format), menjalankan analisis statis (flutter analyze), serta menjalankan pengujian unit/widget. Dan build_apk untuk membangun artefak APK rilis aplikasi Android (misalnya flutter build apk --release ... dengan --dart-define=API_BASE_URL=...) dan mengunggahnya sebagai workflow artifact (seperti app-release-apk) agar bisa diunduh dan diuji langsung. *.g.dart dimasukkan ke .gitignore untuk mencegah merge conflict yang berisik dan diff besar pada pull request setiap kali model berubah.
+
+
+#### Pernyataan Penggunaan AI
+
+Saya menggunakan bantuan AI dalam pengerjaan Tugas 9 ini, lebih tepatnya, saya menggunakan AI Claude untuk membantu dalam pembuatan setup instructions dan CI badge pada README.md
+
+Proses saya mengerjakan Tugas ini:
+
+1. Saya memulai pengerjaan Tugas 9 ini dengan mengikuti langkah-langkah pada Tutorial 10 dan mengimplementasikan langkah-langkah yang sama pada tutorial tersebut untuk item-item/section-section selain Project.
+
+2. Kemudian, saat saya menyampai step dimana saya perlu menambah badge CI dan setup instructions, saya juga meminta bantuan pada Claud untuk membuat script README.md nya agar instruksi setupnya tetap rapih dan sistematis pada README.md
+[LINK CHAT](https://claude.ai/share/8f5a3ff6-544e-4de0-98f8-641cc06aca46)
+
+3. Kemudian, saya selesaikan pengerjaan Tugas 9 dengan mengisi README.md ini dengan pertanyaan refleksi.
